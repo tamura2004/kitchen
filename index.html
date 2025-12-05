@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>レストランシミュレーター - システムボトルネック可視化ツール</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🍽️ レストランシミュレーター</h1>
+            <p class="subtitle">システムボトルネック可視化ツール - スループットとレイテンシの関係を理解する</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Control Panel -->
+            <div class="control-panel">
+                <div class="control-section">
+                    <h3>シミュレーション制御</h3>
+                    <button class="btn btn-primary" id="startBtn">▶ 開始</button>
+                    <button class="btn btn-secondary" id="pauseBtn">⏸ 一時停止</button>
+                    <button class="btn btn-danger" id="resetBtn">🔄 リセット</button>
+                </div>
+
+                <div class="control-section">
+                    <h3>リソース設定</h3>
+
+                    <div class="control-group">
+                        <label>テーブル数 <span class="value-display" id="tablesValue">4</span></label>
+                        <input type="range" id="tables" min="1" max="20" value="4">
+                    </div>
+
+                    <div class="control-group">
+                        <label>スタッフ数 <span class="value-display" id="waitersValue">2</span></label>
+                        <input type="range" id="waiters" min="1" max="5" value="2">
+                    </div>
+
+                    <div class="control-group">
+                        <label>コック数 <span class="value-display" id="cooksValue">2</span></label>
+                        <input type="range" id="cooks" min="1" max="8" value="2">
+                    </div>
+
+                    <div class="control-group">
+                        <label>レジ数 <span class="value-display" id="cashiersValue">1</span></label>
+                        <input type="range" id="cashiers" min="1" max="3" value="1">
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>顧客パラメータ</h3>
+
+                    <div class="control-group">
+                        <label>到着間隔 (秒) <span class="value-display" id="arrivalRateValue">3</span></label>
+                        <input type="range" id="arrivalRate" min="1" max="10" value="3" step="0.5">
+                    </div>
+
+                    <div class="control-group">
+                        <label>食事時間 (秒) <span class="value-display" id="eatingTimeValue">10</span></label>
+                        <input type="range" id="eatingTime" min="5" max="30" value="10">
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>処理時間</h3>
+
+                    <div class="control-group">
+                        <label>注文受付 (秒) <span class="value-display" id="orderTimeValue">6</span></label>
+                        <input type="range" id="orderTime" min="1" max="20" value="6">
+                    </div>
+
+                    <div class="control-group">
+                        <label>調理時間 (秒) <span class="value-display" id="cookTimeValue">18</span></label>
+                        <input type="range" id="cookTime" min="3" max="20" value="18">
+                    </div>
+
+                    <div class="control-group">
+                        <label>会計時間 (秒) <span class="value-display" id="paymentTimeValue">12</span></label>
+                        <input type="range" id="paymentTime" min="1" max="20" value="12">
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>シミュレーション速度</h3>
+                    <div class="control-group">
+                        <label>速度 <span class="value-display" id="speedValue">1x</span></label>
+                        <input type="range" id="speed" min="0.5" max="5" value="1" step="0.5">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Simulation Area -->
+            <div class="simulation-area">
+                <canvas id="canvas"></canvas>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #3498db;"></div>
+                        <span>待機中の顧客</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e74c3c;"></div>
+                        <span>注文待ち</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #f1c40f;"></div>
+                        <span>調理待ち</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #2ecc71;"></div>
+                        <span>食事中</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #f39c12;"></div>
+                        <span>会計待ち</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #9b59b6;"></div>
+                        <span>スタッフ</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Panel -->
+            <div class="stats-panel">
+                <div class="stat-card">
+                    <h4>シミュレーション時間</h4>
+                    <div class="stat-value"><span id="simTime">0</span><span class="stat-unit">秒</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>総来店客数</h4>
+                    <div class="stat-value"><span id="totalCustomers">0</span><span class="stat-unit">人</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>サービス完了</h4>
+                    <div class="stat-value"><span id="servedCustomers">0</span><span class="stat-unit">人</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>現在の待機客数</h4>
+                    <div class="stat-value"><span id="waitingCustomers">0</span><span class="stat-unit">人</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>平均待ち時間</h4>
+                    <div class="stat-value"><span id="avgWaitTime">0</span><span class="stat-unit">秒</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>平均滞在時間</h4>
+                    <div class="stat-value"><span id="avgTotalTime">0</span><span class="stat-unit">秒</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>スループット</h4>
+                    <div class="stat-value"><span id="throughput">0</span><span class="stat-unit">人/分</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>テーブル利用率</h4>
+                    <div class="stat-value"><span id="tableUtilization">0</span><span class="stat-unit">%</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>スタッフ稼働率</h4>
+                    <div class="stat-value"><span id="waiterUtilization">0</span><span class="stat-unit">%</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>キッチン稼働率</h4>
+                    <div class="stat-value"><span id="kitchenUtilization">0</span><span class="stat-unit">%</span></div>
+                </div>
+
+                <div class="stat-card">
+                    <h4>レジ利用率</h4>
+                    <div class="stat-value"><span id="cashierUtilization">0</span><span class="stat-unit">%</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
